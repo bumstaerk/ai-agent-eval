@@ -63,7 +63,19 @@ describe("runAgent", () => {
 
     expect(result).toMatchObject({ answer: "It is a tiny demo project.", steps: 2 });
     expect(lastToolResult(model)).toBe("# Demo\nA tiny demo project.");
-    expect(events.map((e) => e.type)).toEqual(["assistant", "tool_result", "assistant"]);
+    const steps = events.filter((e) => e.type !== "delta").map((e) => e.type);
+    expect(steps).toEqual(["assistant", "tool_result", "assistant"]);
+  });
+
+  it("forwards streamed text as delta events before the full message", async () => {
+    const model = new ScriptedModel([say("Hello there")]);
+    const { options, events } = await setup(model);
+    await runAgent("hi", options);
+    expect(events).toEqual([
+      { type: "delta", delta: { kind: "text", text: "Hello " } },
+      { type: "delta", delta: { kind: "text", text: "there" } },
+      { type: "assistant", message: say("Hello there") },
+    ]);
   });
 
   it("links each tool result to its call id", async () => {
@@ -80,7 +92,7 @@ describe("runAgent", () => {
     const { options, events } = await setup(model);
     await runAgent("go", options);
     expect(lastToolResult(model)).toMatch(/unknown tool "write_file".*read_file, list_dir, run_shell/);
-    expect(events[1]).toMatchObject({ type: "tool_result", isError: true });
+    expect(events.find((e) => e.type === "tool_result")).toMatchObject({ isError: true });
   });
 
   it("reports malformed JSON arguments to the model", async () => {

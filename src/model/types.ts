@@ -28,8 +28,25 @@ export interface ToolSpec {
   parameters: Record<string, unknown>;
 }
 
+/**
+ * A piece of a reply as it streams in. "reasoning" is the model's thinking
+ * (gpt-oss and other reasoning models); it is shown live but not kept in the transcript.
+ */
+export interface ModelDelta {
+  kind: "text" | "reasoning";
+  text: string;
+}
+
 export interface ChatModel {
   /** Human-readable identifier, e.g. "gpt-oss:20b". */
   readonly name: string;
-  complete(messages: readonly Message[], tools: readonly ToolSpec[]): Promise<AssistantMessage>;
+  /**
+   * Get the next assistant message. If `onDelta` is given, text and reasoning are
+   * reported as they arrive; the returned message is always complete.
+   */
+  complete(
+    messages: readonly Message[],
+    tools: readonly ToolSpec[],
+    onDelta?: (delta: ModelDelta) => void,
+  ): Promise<AssistantMessage>;
 }

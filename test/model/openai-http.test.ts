@@ -17,28 +17,18 @@ beforeAll(async () => {
     req.on("data", (chunk) => (body += chunk));
     req.on("end", () => {
       requests.push(JSON.parse(body));
-      res.setHeader("content-type", "application/json");
-      res.end(
-        JSON.stringify({
-          id: "x",
-          object: "chat.completion",
-          created: 0,
-          model: "stub",
-          choices: [
-            {
-              index: 0,
-              finish_reason: "tool_calls",
-              message: {
-                role: "assistant",
-                content: null,
-                tool_calls: [
-                  { id: "call_1", type: "function", function: { name: "list_dir", arguments: "{}" } },
-                ],
-              },
-            },
-          ],
-        }),
-      );
+      // Reply as a server-sent event stream, with the arguments split like OpenRouter does.
+      res.setHeader("content-type", "text/event-stream");
+      const deltas = [
+        { role: "assistant", content: "", reasoning: "Let me look." },
+        { tool_calls: [{ index: 0, id: "call_1", type: "function", function: { name: "list_dir", arguments: '{"pa' } }] },
+        { tool_calls: [{ index: 0, function: { arguments: 'th":"."}' } }] },
+      ];
+      for (const delta of deltas) {
+        const chunk = { id: "x", object: "chat.completion.chunk", created: 0, model: "stub", choices: [{ index: 0, delta, finish_reason: null }] };
+        res.write(`data: ${JSON.stringify(chunk)}\n\n`);
+      }
+      res.end("data: [DONE]\n\n");
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -48,20 +38,24 @@ beforeAll(async () => {
 afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
 describe("OpenAICompatibleModel", () => {
-  it("sends messages and tools, and parses tool calls", async () => {
+  it("streams a request and assembles the reply", async () => {
     const model = new OpenAICompatibleModel({ model: "stub", baseURL });
+    const deltas: unknown[] = [];
     const reply = await model.complete(
       [{ role: "user", content: "hi" }],
       [{ name: "list_dir", description: "list", parameters: { type: "object" } }],
+      (d) => deltas.push(d),
     );
 
     expect(reply).toEqual({
       role: "assistant",
       content: "",
-      toolCalls: [{ id: "call_1", name: "list_dir", arguments: "{}" }],
+      toolCalls: [{ id: "call_1", name: "list_dir", arguments: '{"path":"."}' }],
     });
+    expect(deltas).toEqual([{ kind: "reasoning", text: "Let me look." }]);
     expect(requests[0]).toMatchObject({
       model: "stub",
+      stream: true,
       temperature: 0,
       messages: [{ role: "user", content: "hi" }],
       tools: [{ type: "function", function: { name: "list_dir" } }],

@@ -3,7 +3,8 @@ import type {
   ChatCompletionMessageParam,
   ChatCompletionTool,
 } from "openai/resources/chat/completions";
-import type { AssistantMessage, ChatModel, Message, ToolSpec } from "./types.ts";
+import { StreamAccumulator } from "./stream.ts";
+import type { AssistantMessage, ChatModel, Message, ModelDelta, ToolSpec } from "./types.ts";
 
 export interface OpenAICompatibleOptions {
   model: string;
@@ -26,26 +27,25 @@ export class OpenAICompatibleModel implements ChatModel {
     this.client = new OpenAI({ baseURL: opts.baseURL, apiKey: opts.apiKey ?? "not-needed" });
   }
 
-  async complete(messages: readonly Message[], tools: readonly ToolSpec[]): Promise<AssistantMessage> {
-    const response = await this.client.chat.completions.create({
+  /** Always streams: it costs nothing extra, and one code path is simpler to test than two. */
+  async complete(
+    messages: readonly Message[],
+    tools: readonly ToolSpec[],
+    onDelta?: (delta: ModelDelta) => void,
+  ): Promise<AssistantMessage> {
+    const stream = await this.client.chat.completions.create({
       model: this.name,
       temperature: this.temperature,
+      stream: true,
       messages: messages.map(toOpenAIMessage),
       ...(tools.length > 0 ? { tools: tools.map(toOpenAITool) } : {}),
     });
 
-    const choice = response.choices[0];
-    if (!choice) throw new Error("Model returned no choices");
-
-    const toolCalls = (choice.message.tool_calls ?? [])
-      .filter((call) => call.type === "function")
-      .map((call) => ({
-        id: call.id,
-        name: call.function.name,
-        arguments: call.function.arguments,
-      }));
-
-    return { role: "assistant", content: choice.message.content ?? "", toolCalls };
+    const acc = new StreamAccumulator();
+    for await (const chunk of stream) {
+      for (const delta of acc.push(chunk)) onDelta?.(delta);
+    }
+    return acc.finish();
   }
 }
 

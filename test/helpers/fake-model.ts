@@ -1,4 +1,10 @@
-import type { AssistantMessage, ChatModel, Message, ToolSpec } from "../../src/model/types.ts";
+import type {
+  AssistantMessage,
+  ChatModel,
+  Message,
+  ModelDelta,
+  ToolSpec,
+} from "../../src/model/types.ts";
 
 type Turn = AssistantMessage | ((messages: readonly Message[]) => AssistantMessage);
 
@@ -12,11 +18,18 @@ export class ScriptedModel implements ChatModel {
     this.turns = [...turns];
   }
 
-  async complete(messages: readonly Message[], tools: readonly ToolSpec[]): Promise<AssistantMessage> {
+  async complete(
+    messages: readonly Message[],
+    tools: readonly ToolSpec[],
+    onDelta?: (delta: ModelDelta) => void,
+  ): Promise<AssistantMessage> {
     this.calls.push({ messages: [...messages], tools: [...tools] });
     const turn = this.turns.shift();
     if (!turn) throw new Error("ScriptedModel ran out of turns");
-    return typeof turn === "function" ? turn(messages) : turn;
+    const reply = typeof turn === "function" ? turn(messages) : turn;
+    // Stream the text word by word, like a real model would.
+    for (const word of reply.content.match(/\S+\s*/g) ?? []) onDelta?.({ kind: "text", text: word });
+    return reply;
   }
 }
 

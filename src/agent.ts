@@ -1,7 +1,8 @@
-import type { AssistantMessage, ChatModel, Message, ToolCall } from "./model/types.ts";
+import type { AssistantMessage, ChatModel, Message, ModelDelta, ToolCall } from "./model/types.ts";
 import { type Tool, type ToolContext, ToolError } from "./tools/tool.ts";
 
 export type AgentEvent =
+  | { type: "delta"; delta: ModelDelta }
   | { type: "assistant"; message: AssistantMessage }
   | { type: "tool_result"; call: ToolCall; content: string; isError: boolean };
 
@@ -34,7 +35,7 @@ export async function runAgent(prompt: string, opts: AgentOptions): Promise<Agen
   ];
 
   for (let step = 1; step <= maxSteps; step++) {
-    const reply = await model.complete(messages, specs);
+    const reply = await model.complete(messages, specs, (delta) => onEvent?.({ type: "delta", delta }));
     messages.push(reply);
     onEvent?.({ type: "assistant", message: reply });
 

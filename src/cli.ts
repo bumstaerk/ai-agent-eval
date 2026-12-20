@@ -29,6 +29,8 @@ async function confirmOnTerminal(request: ConfirmRequest): Promise<boolean> {
 }
 
 function printEvent(event: AgentEvent): void {
+  // Plain mode prints only the final answer, so it stays pipeable; the TUI shows deltas.
+  if (event.type === "delta") return;
   if (event.type === "assistant") {
     for (const call of event.message.toolCalls) {
       log(dim(`→ ${call.name}(${call.arguments})`));

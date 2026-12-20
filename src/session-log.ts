@@ -8,6 +8,8 @@ export interface SessionInfo {
   baseURL: string;
   cwd: string;
   prompt: string;
+  /** Names of the skills available in this run. */
+  skills: string[];
 }
 
 /** $XDG_STATE_HOME/ai-agent-eval/sessions, i.e. ~/.local/state/... by default. */

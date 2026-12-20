@@ -14,7 +14,7 @@ function readRecords(file: string): Record<string, unknown>[] {
     .map((line) => JSON.parse(line));
 }
 
-const info = { model: "scripted", baseURL: "http://x", cwd: "/repo", prompt: "go" };
+const info = { model: "scripted", baseURL: "http://x", cwd: "/repo", prompt: "go", skills: ["a-skill"] };
 
 describe("SessionLog", () => {
   it("records a whole run as JSONL, without per-word deltas", async () => {

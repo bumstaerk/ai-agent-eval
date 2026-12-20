@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 export interface Skill {
   /** Lowercase id, e.g. "explain-codebase". Matches its folder name. */
@@ -13,6 +14,18 @@ export interface Skill {
 }
 
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/**
+ * Skills that ship with the agent, in the repo's top-level skills/ folder.
+ * Resolved from this file, not the cwd, so they are found from any directory.
+ * Two levels up works from both src/skills/ and dist/skills/.
+ */
+export const BUNDLED_SKILLS_DIR = fileURLToPath(new URL("../../skills/", import.meta.url));
+
+/** Project-specific skills in the workspace. They override bundled skills with the same name. */
+export function projectSkillsDir(cwd: string): string {
+  return path.join(cwd, ".agent", "skills");
+}
 
 /**
  * Parse a SKILL.md: a frontmatter block of flat `key: value` lines between

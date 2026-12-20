@@ -58,7 +58,7 @@ so tool output and history fit.
 ```
 cli.ts ──▶ runAgent() ──▶ ChatModel.complete() ──▶ OpenAICompatibleModel ──▶ /v1/chat/completions (streamed)
   │           │
-  │           ├─▶ Tool.execute()  (read_file, list_dir, run_shell ──▶ Ui.confirm)
+  │           ├─▶ Tool.execute()  (read_file, list_dir, search, load_skill, run_shell ──▶ Ui.confirm)
   │           │
   │           └─▶ AgentEvent ──┬─▶ SessionLog (JSONL)
   │                            └─▶ Ui: Ink TUI (terminal) or plain (pipes, CI)
@@ -92,6 +92,40 @@ When a reply has no tool calls, that text is the answer.
   text, pending tool calls, the permission prompt) is redrawn. The prompt resolves the same `confirm`
   callback the tools always used, so the loop and tools did not change.
 
+## Skills
+
+A skill is a folder with a `SKILL.md`: frontmatter with a `name` and a one-line `description`, then
+markdown instructions.
+
+```markdown
+---
+name: explain-codebase
+description: Use when asked what a repository or project does, how it is structured, or how to get started with it.
+---
+# Explain a codebase
+1. Call list_dir on the workspace root to see the layout.
+...
+```
+
+Only names and descriptions go into the system prompt. When a request matches, the model calls
+`load_skill` to get the full instructions, so the context stays small however many skills exist.
+`load_skill`'s `name` parameter is an enum of the real skill names, so the model can't make one up.
+
+Skills are loaded from `skills/` in this repo (bundled: `explain-codebase`, `commit-message`) and from
+`.agent/skills/` in the workspace; a project skill overrides a bundled one with the same name. A broken
+`SKILL.md` is skipped with a warning.
+
+## What changed model behaviour
+
+Notes from running both models on this repo. Day 4 turns these into repeatable evals.
+
+| Change | gpt-oss:20b | granite4:3b |
+| --- | --- | --- |
+| Skills listed at the end of the system prompt | never called `load_skill` | never called `load_skill` |
+| Skills listed first, as a required first step | loads `explain-codebase`, follows every step | loads it, but stops after reading the README |
+| No search tool, "which file defines `StreamAccumulator`?" | | guessed a path, got "no such file", answered with the guess |
+| With `search` | | searches first, answers correctly (4–13 s) |
+
 ## Development
 
 ```sh
@@ -104,5 +138,5 @@ pnpm build
 
 - [x] Agent loop with `read_file`, `list_dir`, `run_shell` (with confirmation)
 - [x] Ink TUI: streaming, permission prompts, session logs
-- [ ] Skills: `skills/*/SKILL.md` loaded on demand
+- [x] Skills: `skills/*/SKILL.md` loaded on demand, plus a `search` tool
 - [ ] Evals: fixed tasks with automatic graders, model comparison report, small eval in CI

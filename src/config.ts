@@ -6,6 +6,8 @@ export interface Config {
   baseURL: string;
   apiKey: string | undefined;
   maxSteps: number;
+  /** Force plain output even in a terminal. */
+  plain: boolean;
 }
 
 export const DEFAULTS = {
@@ -20,6 +22,7 @@ Options:
   -m, --model <name>     Model name (env AGENT_MODEL, default ${DEFAULTS.model})
       --base-url <url>   OpenAI-compatible endpoint (env AGENT_BASE_URL, default ${DEFAULTS.baseURL})
       --max-steps <n>    Maximum model calls per run (default ${DEFAULTS.maxSteps})
+      --plain            Plain output instead of the TUI (automatic when piped)
   -h, --help             Show this help
 
 The API key, if your endpoint needs one (e.g. OpenRouter), is read from AGENT_API_KEY.
@@ -38,6 +41,7 @@ export function parseCliArgs(argv: string[], env: NodeJS.ProcessEnv): ParseResul
         model: { type: "string", short: "m" },
         "base-url": { type: "string" },
         "max-steps": { type: "string" },
+        plain: { type: "boolean" },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -63,6 +67,7 @@ export function parseCliArgs(argv: string[], env: NodeJS.ProcessEnv): ParseResul
       baseURL: values["base-url"] ?? env.AGENT_BASE_URL ?? DEFAULTS.baseURL,
       apiKey: env.AGENT_API_KEY,
       maxSteps,
+      plain: values.plain ?? false,
     },
   };
 }

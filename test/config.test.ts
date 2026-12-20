@@ -5,7 +5,7 @@ describe("parseCliArgs", () => {
   it("uses defaults", () => {
     expect(parseCliArgs(["what does this repo do?"], {})).toEqual({
       kind: "run",
-      config: { prompt: "what does this repo do?", ...DEFAULTS, apiKey: undefined },
+      config: { prompt: "what does this repo do?", ...DEFAULTS, apiKey: undefined, plain: false },
     });
   });
 
@@ -22,6 +22,10 @@ describe("parseCliArgs", () => {
     expect(parseCliArgs(["-m", "flag-model", "--base-url", "http://flag", "hi"], env)).toMatchObject({
       config: { model: "flag-model", baseURL: "http://flag" },
     });
+  });
+
+  it("parses --plain", () => {
+    expect(parseCliArgs(["--plain", "hi"], {})).toMatchObject({ config: { plain: true } });
   });
 
   it("returns help and errors instead of exiting", () => {

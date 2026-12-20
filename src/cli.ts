@@ -3,6 +3,7 @@ import { styleText } from "node:util";
 import { APIConnectionError, NotFoundError } from "openai";
 import { type AgentEvent, runAgent } from "./agent.ts";
 import { type Config, parseCliArgs, USAGE } from "./config.ts";
+import { formatArgs, summarizeResult } from "./format.ts";
 import { OpenAICompatibleModel } from "./model/openai.ts";
 import { systemPrompt } from "./prompt.ts";
 import { defaultSessionDir, SessionLog } from "./session-log.ts";
@@ -34,13 +35,11 @@ function printEvent(event: AgentEvent): void {
   if (event.type === "delta") return;
   if (event.type === "assistant") {
     for (const call of event.message.toolCalls) {
-      log(dim(`→ ${call.name}(${call.arguments})`));
+      log(dim(`→ ${call.name}(${formatArgs(call.arguments)})`));
     }
     return;
   }
-  const firstLine = event.content.split("\n", 1)[0] ?? "";
-  const lines = event.content.split("\n").length;
-  const summary = `${firstLine.slice(0, 100)}${lines > 1 ? ` (+${lines - 1} lines)` : ""}`;
+  const summary = summarizeResult(event.content);
   log(event.isError ? styleText("red", `  ✗ ${summary}`, { stream: process.stderr }) : dim(`  ✓ ${summary}`));
 }
 

@@ -15,7 +15,7 @@ describe("systemPrompt", () => {
 
   it("lists skill names and descriptions, but not their bodies", () => {
     const prompt = systemPrompt("/repo", [skill]);
-    expect(prompt).toContain("call load_skill");
+    expect(prompt).toContain("your first tool call must be load_skill");
     expect(prompt).toContain("- commit-message: Write a commit message.");
     expect(prompt).not.toContain("secret steps");
   });

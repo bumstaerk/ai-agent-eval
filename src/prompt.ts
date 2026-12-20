@@ -23,7 +23,8 @@ export function systemPrompt(cwd: string, skills: readonly Skill[] = []): string
     "code does, read the entry point and the few source files needed to answer, and describe",
     "what that code does, not what the README claims. You do not need to read every file.",
     "Only state facts you saw in tool results.",
-    "Prefer read_file and list_dir; use run_shell only when they are not enough.",
+    "To find where something is defined or used, call search instead of guessing file paths.",
+    "Prefer read_file, list_dir and search; use run_shell only when they are not enough.",
     "When you have enough information, reply with a concise answer in plain text and stop calling tools.",
   );
   return lines.join("\n");

@@ -10,6 +10,7 @@ import { listDirTool } from "./tools/list-dir.ts";
 import { makeLoadSkillTool } from "./tools/load-skill.ts";
 import { readFileTool } from "./tools/read-file.ts";
 import { runShellTool } from "./tools/run-shell.ts";
+import { searchTool } from "./tools/search.ts";
 import { mountTui } from "./tui/mount.tsx";
 import { createPlainUi } from "./ui/plain.ts";
 import type { Ui } from "./ui/types.ts";
@@ -67,7 +68,7 @@ async function main(): Promise<number> {
   try {
     const result = await runAgent(config.prompt, {
       model,
-      tools: [readFileTool, listDirTool, runShellTool, ...(loadSkillTool ? [loadSkillTool] : [])],
+      tools: [readFileTool, listDirTool, searchTool, runShellTool, ...(loadSkillTool ? [loadSkillTool] : [])],
       context: { cwd, confirm: ui.confirm },
       systemPrompt: systemPrompt(cwd, skills),
       maxSteps: config.maxSteps,

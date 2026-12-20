@@ -8,12 +8,17 @@ runs on a laptop GPU or against hosted open-weight models on OpenRouter.
 ```console
 $ agent "what does this repo do?"
 gpt-oss:20b @ http://localhost:11434/v1
-→ list_dir({"path":"."})
-  ✓ src/ (+9 lines)
+→ list_dir({"path":""})
+  ✓ .git/ (+13 lines)
 → read_file({"path":"README.md"})
-  ✓ # ai-agent-eval (+80 lines)
-This repository is a TypeScript terminal coding agent ...   (illustrative output)
+  ✓ # ai-agent-eval (+85 lines)
+This repository implements a TypeScript terminal coding agent that can interact with any
+OpenAI‑compatible local or hosted model (e.g., Ollama). It runs a conversational loop where
+the model can call built‑in tools (`read_file`, `list_dir`, `run_shell`) to inspect or modify
+the workspace, then returns a final answer. [...]
 ```
+
+Real run: gpt-oss:20b on a laptop with a 4 GB GTX 1650 (mostly CPU offload), 28 s end to end.
 
 ## Quick start
 

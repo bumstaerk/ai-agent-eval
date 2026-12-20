@@ -34,6 +34,6 @@
     "agent": "./bin/agent.js"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   }
 }

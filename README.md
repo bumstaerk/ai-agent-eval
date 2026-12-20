@@ -18,7 +18,9 @@ the model can call built‑in tools (`read_file`, `list_dir`, `run_shell`) to in
 the workspace, then returns a final answer. [...]
 ```
 
-Real run: gpt-oss:20b on a laptop with a 4 GB GTX 1650 (mostly CPU offload), 28 s end to end.
+Real run (plain mode, as when piped): gpt-oss:20b on a laptop with a 4 GB GTX 1650 (mostly CPU
+offload), 28 s end to end. In a terminal the same run opens an Ink TUI that streams the model's
+reasoning and answer live and asks for permission inline before any shell command.
 
 ## Quick start
 
@@ -41,7 +43,12 @@ Options:
 | `-m, --model` | `AGENT_MODEL` | `gpt-oss:20b` |
 | `--base-url` | `AGENT_BASE_URL` | `http://localhost:11434/v1` |
 | `--max-steps` | | `20` |
+| `--plain` | | off; plain output is automatic when stdin or stdout is not a terminal |
 | | `AGENT_API_KEY` | (none; needed for OpenRouter) |
+| | `AGENT_SESSION_DIR` | `$XDG_STATE_HOME/ai-agent-eval/sessions` |
+
+Every run writes a JSONL session log (prompt, reasoning, tool calls, results, answer) and prints its
+path at the end. Try `jq . <path>` to see what the model was thinking.
 
 Ollama's default context window is small; set `OLLAMA_CONTEXT_LENGTH=32768` for the server
 so tool output and history fit.
@@ -49,9 +56,12 @@ so tool output and history fit.
 ## How it works
 
 ```
-cli.ts ──▶ runAgent() ──▶ ChatModel.complete() ──▶ OpenAICompatibleModel ──▶ /v1/chat/completions
-              │
-              └─▶ Tool.execute()  (read_file, list_dir, run_shell)
+cli.ts ──▶ runAgent() ──▶ ChatModel.complete() ──▶ OpenAICompatibleModel ──▶ /v1/chat/completions (streamed)
+  │           │
+  │           ├─▶ Tool.execute()  (read_file, list_dir, run_shell ──▶ Ui.confirm)
+  │           │
+  │           └─▶ AgentEvent ──┬─▶ SessionLog (JSONL)
+  │                            └─▶ Ui: Ink TUI (terminal) or plain (pipes, CI)
 ```
 
 The loop in [`src/agent.ts`](src/agent.ts) sends the conversation and tool schemas to the model.
@@ -71,8 +81,16 @@ When a reply has no tool calls, that text is the answer.
   and no stdin for shell commands, so a confused model can't hang or flood the context.
 - **Safe defaults.** File tools are confined to the workspace (symlinks included). Every shell command needs
   a `y` at the prompt; with no terminal attached it is denied.
-- **Events, not printing.** The loop emits `AgentEvent`s; the CLI renders them to stderr and prints only the
-  answer to stdout, so `agent "..." > answer.md` works.
+- **Events, not printing.** The loop emits `AgentEvent`s (streamed deltas, messages, tool results). The
+  session log, plain output and the TUI are just subscribers. Plain mode prints only the answer to stdout,
+  so `agent "..." > answer.md` works.
+- **Streaming in one place.** The adapter always streams; a pure `StreamAccumulator` turns chunks into the
+  same message the loop has always used. It handles servers that send tool calls whole (Ollama) and in
+  pieces (OpenRouter, vLLM), and reasoning in both `reasoning` and `reasoning_content`.
+- **A TUI that is mostly a pure function.** The TUI's logic is a reducer, `(state, event) → state`, tested
+  without a terminal. Finished output is printed once with Ink's `<Static>`; only the live part (streaming
+  text, pending tool calls, the permission prompt) is redrawn. The prompt resolves the same `confirm`
+  callback the tools always used, so the loop and tools did not change.
 
 ## Development
 
@@ -85,6 +103,6 @@ pnpm build
 ## Roadmap
 
 - [x] Agent loop with `read_file`, `list_dir`, `run_shell` (with confirmation)
-- [ ] Ink TUI: streaming, permission prompts, session logs
+- [x] Ink TUI: streaming, permission prompts, session logs
 - [ ] Skills: `skills/*/SKILL.md` loaded on demand
 - [ ] Evals: fixed tasks with automatic graders, model comparison report, small eval in CI

@@ -44,9 +44,15 @@ export function App({ store, header }: AppProps) {
 
       {state.streamingReasoning && (
         // One line showing the newest reasoning; long thoughts scroll off to the left.
-        <Text dimColor italic wrap="truncate-start">
-          {`thinking: ${state.streamingReasoning.replace(/\s+/g, " ")}`}
-        </Text>
+        // The label is a separate Text so truncation never cuts it off.
+        <Box>
+          <Box marginRight={1} flexShrink={0}>
+            <Text dimColor>thinking:</Text>
+          </Box>
+          <Text dimColor italic wrap="truncate-start">
+            {state.streamingReasoning.replace(/\s+/g, " ")}
+          </Text>
+        </Box>
       )}
       {state.streamingText && <Text>{state.streamingText}</Text>}
 

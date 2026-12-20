@@ -40,6 +40,13 @@ describe("App", () => {
     expect(ui.frames.join("\n")).toContain("# Demo (+1 lines)");
   });
 
+  it("keeps the thinking label when long reasoning is truncated", async () => {
+    const { store, shows } = setup();
+    store.dispatch({ type: "delta", delta: { kind: "reasoning", text: `${"x ".repeat(200)}latest thought` } });
+    await shows("latest thought");
+    await shows("thinking: …");
+  });
+
   it("streams the answer text", async () => {
     const { store, shows } = setup();
     store.dispatch({ type: "delta", delta: { kind: "text", text: "It is a " } });

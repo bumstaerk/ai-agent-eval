@@ -22,7 +22,8 @@ Options:
       --max-steps <n>    Maximum model calls per run (default ${DEFAULTS.maxSteps})
   -h, --help             Show this help
 
-The API key, if your endpoint needs one (e.g. OpenRouter), is read from AGENT_API_KEY.`;
+The API key, if your endpoint needs one (e.g. OpenRouter), is read from AGENT_API_KEY.
+Session logs (JSONL) go to $AGENT_SESSION_DIR, default $XDG_STATE_HOME/ai-agent-eval/sessions.`;
 
 export type ParseResult = { kind: "run"; config: Config } | { kind: "help" } | { kind: "error"; message: string };
 

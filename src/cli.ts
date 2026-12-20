@@ -5,6 +5,7 @@ import { type AgentEvent, runAgent } from "./agent.ts";
 import { type Config, parseCliArgs, USAGE } from "./config.ts";
 import { OpenAICompatibleModel } from "./model/openai.ts";
 import { systemPrompt } from "./prompt.ts";
+import { defaultSessionDir, SessionLog } from "./session-log.ts";
 import { listDirTool } from "./tools/list-dir.ts";
 import { readFileTool } from "./tools/read-file.ts";
 import { runShellTool } from "./tools/run-shell.ts";
@@ -71,6 +72,14 @@ async function main(): Promise<number> {
     ...(config.apiKey ? { apiKey: config.apiKey } : {}),
   });
 
+  const sessionDir = process.env.AGENT_SESSION_DIR || defaultSessionDir(process.env);
+  const session = new SessionLog(sessionDir, {
+    model: config.model,
+    baseURL: config.baseURL,
+    cwd,
+    prompt: config.prompt,
+  });
+
   log(dim(`${config.model} @ ${config.baseURL}`));
   try {
     const result = await runAgent(config.prompt, {
@@ -79,8 +88,12 @@ async function main(): Promise<number> {
       context: { cwd, confirm: confirmOnTerminal },
       systemPrompt: systemPrompt(cwd),
       maxSteps: config.maxSteps,
-      onEvent: printEvent,
+      onEvent: (event) => {
+        session.onEvent(event);
+        printEvent(event);
+      },
     });
+    session.end(result);
     if (result.stopReason === "max_steps") {
       log(styleText("red", `Stopped after ${result.steps} steps without a final answer.`, { stream: process.stderr }));
       return 1;
@@ -88,8 +101,11 @@ async function main(): Promise<number> {
     console.log(result.answer);
     return 0;
   } catch (err) {
+    session.fail(err);
     log(styleText("red", `Error: ${explainError(err, config)}`, { stream: process.stderr }));
     return 1;
+  } finally {
+    log(dim(`session log: ${session.file}`));
   }
 }
 

@@ -11,21 +11,18 @@ export const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([".git", "node_mod
 export const listDirTool = defineTool({
   name: "list_dir",
   description:
-    "List the entries of a directory in the workspace (not recursive). Directories end with '/'. " +
-    ".git and node_modules are hidden unless include_hidden is true.",
+    "List the entries of a directory in the workspace (not recursive). Directories end with '/'.",
   schema: z.object({
     path: z.string().default(".").describe("Directory relative to the workspace root"),
-    include_hidden: z
-      .boolean()
-      .default(false)
-      .describe("Also list .git and node_modules"),
   }),
-  async run({ path, include_hidden }, ctx) {
+  async run({ path }, ctx) {
     const dir = await resolveInWorkspace(ctx.cwd, path);
     const entries = await readdir(dir, { withFileTypes: true });
     const toName = (e: (typeof entries)[number]) => (e.isDirectory() ? `${e.name}/` : e.name);
 
-    const hidden = include_hidden ? [] : entries.filter((e) => HIDDEN_BY_DEFAULT.has(e.name));
+    // Only entries are filtered: list_dir(".git") still works when the model really needs it.
+    // (A boolean flag to show them didn't work: gpt-oss set it on every call.)
+    const hidden = entries.filter((e) => HIDDEN_BY_DEFAULT.has(e.name));
     const names = entries
       .filter((e) => !hidden.includes(e))
       .map(toName)
@@ -33,9 +30,9 @@ export const listDirTool = defineTool({
 
     const lines = names.length > 0 ? names.slice(0, MAX_ENTRIES) : ["(empty directory)"];
     if (names.length > MAX_ENTRIES) lines.push(`[... ${names.length - MAX_ENTRIES} more entries]`);
-    // Say what was hidden, so the model knows it exists and how to see it.
+    // Say what was hidden, so the model knows it exists.
     if (hidden.length > 0) {
-      lines.push(`[hidden: ${hidden.map(toName).sort().join(", ")}; pass include_hidden to show]`);
+      lines.push(`[hidden: ${hidden.map(toName).sort().join(", ")}; list one by path to see inside]`);
     }
     return lines.join("\n");
   },

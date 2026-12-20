@@ -21,15 +21,13 @@ describe("list_dir", () => {
       "a.txt": "",
     });
     await expect(listDirTool.execute({}, makeContext(cwd))).resolves.toBe(
-      ".github/\na.txt\n[hidden: .git/, node_modules/; pass include_hidden to show]",
+      ".github/\na.txt\n[hidden: .git/, node_modules/; list one by path to see inside]",
     );
   });
 
-  it("shows hidden entries with include_hidden", async () => {
+  it("lists a hidden directory when asked for by path", async () => {
     const cwd = await makeWorkspace({ ".git/HEAD": "", "a.txt": "" });
-    await expect(listDirTool.execute({ include_hidden: true }, makeContext(cwd))).resolves.toBe(
-      ".git/\na.txt",
-    );
+    await expect(listDirTool.execute({ path: ".git" }, makeContext(cwd))).resolves.toBe("HEAD");
   });
 
   it("reports an empty directory", async () => {
